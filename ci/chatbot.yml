@@ -22,20 +22,21 @@ before_script:
   - gcloud --version
   - gcloud components list
 
-deploy_chatbot:
-  stage: deploy
-  script:
-    - cd chatbot
-
-    - echo "📦 Submitting chatbot Docker build"
-    - gcloud builds submit --tag gcr.io/$GCP_PROJECT_ID/chatbot-api .
-
-    # - gcloud services enable run.googleapis.com
-
-    - echo "🚀 Deploying chatbot to Cloud Run"
-    - >
-      gcloud run deploy chatbot
-      --image gcr.io/$GCP_PROJECT_ID/chatbot-api
-      --platform managed
-      --region asia-south1
-      --allow-unauthenticated
+# Deployment disabled - auto-deploy on push is turned off
+# deploy_chatbot:
+#   stage: deploy
+#   script:
+#     - cd chatbot
+#
+#     - echo "📦 Submitting chatbot Docker build"
+#     - gcloud builds submit --tag gcr.io/$GCP_PROJECT_ID/chatbot-api .
+#
+#     # - gcloud services enable run.googleapis.com
+#
+#     - echo "🚀 Deploying chatbot to Cloud Run"
+#     - >
+#       gcloud run deploy chatbot
+#       --image gcr.io/$GCP_PROJECT_ID/chatbot-api
+#       --platform managed
+#       --region asia-south1
+#       --allow-unauthenticated

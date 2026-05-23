@@ -20,16 +20,17 @@ before_script:
   - gcloud components list
   - gcloud --version
 
-deploy_frontend:
-  stage: deploy
-  script:
-    - echo "📦 Submitting frontend Docker build from ./frontend"
-    - gcloud builds submit ./frontend --tag gcr.io/$GCP_PROJECT_ID/frontend
-
-    - echo "🚀 Deploying frontend to Cloud Run"
-    - >
-      gcloud run deploy frontend
-      --image gcr.io/$GCP_PROJECT_ID/frontend
-      --platform managed
-      --region asia-south1
-      --allow-unauthenticated
+# Deployment disabled - auto-deploy on push is turned off
+# deploy_frontend:
+#   stage: deploy
+#   script:
+#     - echo "📦 Submitting frontend Docker build from ./frontend"
+#     - gcloud builds submit ./frontend --tag gcr.io/$GCP_PROJECT_ID/frontend
+#
+#     - echo "🚀 Deploying frontend to Cloud Run"
+#     - >
+#       gcloud run deploy frontend
+#       --image gcr.io/$GCP_PROJECT_ID/frontend
+#       --platform managed
+#       --region asia-south1
+#       --allow-unauthenticated
