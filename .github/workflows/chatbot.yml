@@ -1,0 +1,74 @@
+name: Deploy Chatbot
+
+on:
+  push:
+    paths:
+      - 'chatbot/**'
+    branches: [main]
+
+jobs:
+  deploy_chatbot:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install jq
+        run: sudo apt-get update && sudo apt-get install -y jq
+
+      - name: DEBUG - Check secret exists
+        run: |
+          if [ -n "${{ secrets.GCP_PROJECT_ID }}" ]; then
+            echo "GCP_PROJECT_ID secret is present"
+          else
+            echo "GCP_PROJECT_ID secret is missing"
+            exit 1
+          fi
+      # - name: Set up Google Cloud CLI with raw JSON key
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v1
+        with:
+          project_id: ${{ secrets.GCP_PROJECT_ID }}
+          credentials_json: ${{ secrets.GCP_CHATBOT_KEY }}
+
+      - name: Set up Google Cloud CLI
+        uses: google-github-actions/setup-gcloud@v1
+        with:
+          project_id: ${{ secrets.GCP_PROJECT_ID }}
+          credentials_json: ${{ secrets.GCP_CHATBOT_KEY }}
+        # uses: google-github-actions/setup-gcloud@v1
+        # with:
+        #   project_id: ${{ secrets.GCP_PROJECT_ID }}
+        #   credentials: ${{ secrets.GCP_CHATBOT_KEY }}
+
+      - name: Verify gcloud setup
+        run: |
+          gcloud --version
+          gcloud components list
+
+      - name: Decode other required app keys
+        run: |
+          echo "${{ secrets.LOCALGRAM_KEY_B64 }}" | base64 -d > chatbot/localgram-461614-74f492642d25.json
+          echo "${{ secrets.NEW_CREDENTIAL_B64 }}" | base64 -d > chatbot/newcredential.json
+
+
+      - name: Inject .env variables into chatbot directory
+        run: |
+          echo "GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}" >> chatbot/.env
+          echo "MAPS_API_KEY=${{ secrets.MAPS_API_KEY }}" >> chatbot/.env
+          echo "MAPS_API_KEY=${{ secrets.OPENWEATHER_API_KEY }}" >> chatbot/.env
+          echo "PROJECT_ID=${{ secrets.PROJECT_ID }}" >> chatbot/.env
+
+      - name: Build and Deploy Chatbot
+        env:
+          GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+        run: |
+          cd chatbot
+          echo "📦 Submitting chatbot Docker build"
+          gcloud builds submit --tag gcr.io/${{secrets.GCP_PROJECT_ID}}/chatbot-api .
+
+          echo "🚀 Deploying chatbot to Cloud Run"
+        
+          gcloud run deploy chatbot --image gcr.io/${{secrets.GCP_PROJECT_ID}}/chatbot-api --platform managed --region asia-south1 --allow-unauthenticated --quiet
+

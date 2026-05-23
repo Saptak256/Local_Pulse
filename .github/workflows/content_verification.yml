@@ -1,0 +1,59 @@
+name: Deploy Content_Verifier
+
+on:
+  push:
+    paths:
+      - 'content_verification/**'
+    branches: [main]
+
+jobs:
+  deploy_verifier:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install jq
+        run: sudo apt-get update && sudo apt-get install -y jq
+
+      - name: DEBUG - Check secret exists
+        run: |
+          if [ -n "${{ secrets.GCP_PROJECT_ID }}" ]; then
+            echo "GCP_PROJECT_ID secret is present"
+          else
+            echo "GCP_PROJECT_ID secret is missing"
+            exit 1
+          fi
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v1
+        with:
+          project_id: ${{ secrets.GCP_PROJECT_ID }}
+          credentials_json: ${{ secrets.GCP_VERIFIER_KEY }}
+
+      
+      - name: Set up Google Cloud CLI
+        uses: google-github-actions/setup-gcloud@v1
+        with:
+          project_id: ${{ secrets.GCP_PROJECT_ID }}
+          credential_json: ${{ secrets.GCP_VERIFIER_KEY }}
+
+      - name: Show gcloud info
+        run: |
+          gcloud --version
+          gcloud components list
+
+      - name: Decode Firebase Credentials
+        run: echo "${{ secrets.FIREBASE_KEY_BASE64 }}" | base64 -d > content_verification/firebase-credentials.json
+
+
+      - name: Build and Deploy Verifier
+        env:
+          GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+        run: |
+          cd content_verification
+          echo "📦 Submitting content_verification Docker build"
+          gcloud builds submit --tag gcr.io/${{ secrets.GCP_PROJECT_ID }}/content-verification .
+          echo "🚀 Deploying content-verification to Cloud Run"
+          gcloud run deploy content-verification --image gcr.io/${{ secrets.GCP_PROJECT_ID }}/content-verification --platform managed --region asia-south1 --allow-unauthenticated
